@@ -1,0 +1,75 @@
+name: Build and Publish Sandbox Image to GHCR
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - Dockerfile
+      - .github/workflows/build-image.yml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional extra image tag (e.g. v1)"
+        required: false
+        default: "v1"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-push:
+    name: Build linux/amd64 and push to GHCR
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve lowercase image name
+        id: meta
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          repo="$(printf '%s' "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')"
+          sha_tag="sha-${GITHUB_SHA:0:12}"
+          extra_tag="${{ github.event.inputs.tag || 'v1' }}"
+          {
+            echo "image_base=ghcr.io/${owner}/${repo}"
+            echo "sha_tag=${sha_tag}"
+            echo "extra_tag=${extra_tag}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push linux/amd64 image
+        run: |
+          set -euo pipefail
+          base="${{ steps.meta.outputs.image_base }}"
+          sha_tag="${{ steps.meta.outputs.sha_tag }}"
+          extra_tag="${{ steps.meta.outputs.extra_tag }}"
+          docker build \
+            --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.description=CodeTeamMem cloud sandbox image (Python 3.12 + OpenHands SDK + pytest)" \
+            --tag "${base}:${extra_tag}" \
+            --tag "${base}:${sha_tag}" \
+            --tag "${base}:latest" \
+            .
+          docker push "${base}:${extra_tag}"
+          docker push "${base}:${sha_tag}"
+          docker push "${base}:latest"
+          docker buildx imagetools inspect "${base}:${extra_tag}"
+          {
+            echo "# GHCR Image Published"
+            echo "- \`${base}:${extra_tag}\`"
+            echo "- \`${base}:${sha_tag}\`"
+            echo "- \`${base}:latest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
