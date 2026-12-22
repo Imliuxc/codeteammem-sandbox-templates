@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Optional extra image tag (e.g. v1)"
+        description: "Optional extra image tag (e.g. v2)"
         required: false
-        default: "v1"
+        default: "v2"
 
 permissions:
   contents: read
@@ -41,7 +41,7 @@ jobs:
           owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
           repo="$(printf '%s' "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')"
           sha_tag="sha-${GITHUB_SHA:0:12}"
-          extra_tag="${{ github.event.inputs.tag || 'v1' }}"
+          extra_tag="${{ github.event.inputs.tag || 'v2' }}"
           {
             echo "image_base=ghcr.io/${owner}/${repo}"
             echo "owner=${owner}"
