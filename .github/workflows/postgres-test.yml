@@ -1,0 +1,32 @@
+name: Publish PostgreSQL 16 test image
+on:
+  push:
+    branches: [main]
+    paths:
+      - postgres-test/**
+      - .github/workflows/postgres-test.yml
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./postgres-test
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          push: true
+          tags: ghcr.io/imliuxc/codeteammem-sandbox-templates:pg16-${{ github.sha }}
